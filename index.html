@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>音声入力の録音（カルテ項目）</title>
+<style>
+ body{font-family:-apple-system,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;margin:0;background:#f5f6f8;color:#222}
+ main{max-width:860px;margin:0 auto;padding:20px}
+ h1{font-size:20px;margin:0 0 12px}
+ .card{background:#fff;border-radius:10px;padding:18px 20px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+ label{font-weight:600}
+ input,select{font-size:16px;padding:6px 8px}
+ button{font-size:16px;padding:10px 16px;border-radius:8px;border:1px solid #bbb;background:#fff;cursor:pointer}
+ button:disabled{opacity:.4;cursor:default}
+ #btn_rec{background:#d93025;color:#fff;border-color:#d93025;min-width:180px;font-size:18px}
+ #btn_rec.recording{background:#555;border-color:#555}
+ .question{color:#666;font-size:15px}
+ .text{font-size:40px;font-weight:700;margin:10px 0 6px;line-height:1.3}
+ .num{color:#888;font-size:14px}
+ .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+ #meter{height:10px;background:#eee;border-radius:5px;overflow:hidden;width:240px}
+ #meter_bar{height:100%;width:0;background:#34a853}
+ .msg{font-size:14px;margin-top:8px;min-height:1.2em}
+ .warn{color:#b3261e} .ok{color:#137333}
+ #grid{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+ #grid span{width:38px;text-align:center;font-size:11px;padding:3px 0;border-radius:4px;background:#e8eaed;cursor:pointer}
+ #grid span.done{background:#a8dab5} #grid span.cur{outline:2px solid #1a73e8}
+ .small{font-size:13px;color:#555}
+</style></head><body><main>
+<h1>音声入力の録音（カルテ項目の答え方）</h1>
+
+<div class="card">
+ <div class="row">
+  <label for="speaker">お名前（ローマ字）</label>
+  <input id="speaker" placeholder="例 tanaka" size="14">
+  <label for="place">録る場所</label>
+  <select id="place"><option value="">静かな部屋</option><option value="-ward">病棟などの雑音あり</option></select>
+  <label for="mic">マイク</label><select id="mic"></select>
+  <button id="btn_mic">マイクを使う</button>
+ </div>
+ <div class="small" style="margin-top:6px">
+  音声認識の精度を比べるための録音です。カルテの質問に答えるつもりで、表示された文を読んでください。
+  録音はまずこのブラウザの中に残ります。<span id="note_send"></span>
+ </div>
+</div>
+
+<div class="card">
+ <div class="num" id="num"></div>
+ <div class="question" id="question"></div>
+ <div class="text" id="text"></div>
+ <div class="row">
+  <button id="btn_rec" disabled>● 録音（スペース）</button>
+  <button id="btn_play" disabled>▶ 聞く</button>
+  <button id="btn_prev">← 前</button>
+  <button id="btn_next">次 →</button>
+  <div id="meter"><div id="meter_bar"></div></div>
+ </div>
+ <div class="msg" id="msg"></div>
+ <div class="small">画面の質問に答えるつもりで、太字の文を自然に読んでください。録音を止めると、自動で次の文に進みます。</div>
+</div>
+
+<div class="card">
+ <div class="row">
+  <span id="progress"></span>
+ </div>
+ <div class="row">
+  <button id="btn_send" disabled style="display:none">送信（ここまでの分）</button>
+  <button id="btn_zip" disabled>zip で保存</button>
+  <button id="btn_clear">この話者の録音を消す</button>
+ </div>
+ <div id="grid"></div>
+</div>
+</main>
+<script>
+const SCRIPT = [{"id": "u001", "question": "年齢（BMI開始時、5歳階級）", "text": "七十七歳"}, {"id": "u002", "question": "年齢（BMI開始時、5歳階級）", "text": "七十七です"}, {"id": "u003", "question": "年齢（BMI開始時、5歳階級）", "text": "八十八歳です"}, {"id": "u004", "question": "年齢（BMI開始時、5歳階級）", "text": "十八歳"}, {"id": "u005", "question": "年齢（BMI開始時、5歳階級）", "text": "六十歳です"}, {"id": "u006", "question": "年齢（BMI開始時、5歳階級）", "text": "五十二"}, {"id": "u007", "question": "年齢（BMI開始時、5歳階級）", "text": "七十代後半"}, {"id": "u008", "question": "性別", "text": "男性"}, {"id": "u009", "question": "性別", "text": "女性です"}, {"id": "u010", "question": "性別", "text": "男"}, {"id": "u011", "question": "利き手", "text": "右利きです"}, {"id": "u012", "question": "利き手", "text": "左"}, {"id": "u013", "question": "利き手", "text": "わかりません"}, {"id": "u014", "question": "利き手", "text": "不明"}, {"id": "u015", "question": "麻痺側（麻痺手）", "text": "右"}, {"id": "u016", "question": "麻痺側（麻痺手）", "text": "右です"}, {"id": "u017", "question": "麻痺側（麻痺手）", "text": "右手です"}, {"id": "u018", "question": "麻痺側（麻痺手）", "text": "左"}, {"id": "u019", "question": "麻痺側（麻痺手）", "text": "左側です"}, {"id": "u020", "question": "麻痺側（麻痺手）", "text": "左麻痺です"}, {"id": "u021", "question": "麻痺側（麻痺手）", "text": "両方です"}, {"id": "u022", "question": "病型", "text": "脳梗塞です"}, {"id": "u023", "question": "病型", "text": "梗塞"}, {"id": "u024", "question": "病型", "text": "脳出血"}, {"id": "u025", "question": "病型", "text": "出血です"}, {"id": "u026", "question": "病型", "text": "くも膜下出血です"}, {"id": "u027", "question": "病型", "text": "その他"}, {"id": "u028", "question": "病型", "text": "わかりません"}, {"id": "u029", "question": "病変部位", "text": "皮質下です"}, {"id": "u030", "question": "病変部位", "text": "皮質を含みます"}, {"id": "u031", "question": "病変部位", "text": "脳幹"}, {"id": "u032", "question": "病変部位", "text": "その他です"}, {"id": "u033", "question": "稀な病因（動脈解離・もやもや病など）", "text": "ありません"}, {"id": "u034", "question": "稀な病因（動脈解離・もやもや病など）", "text": "なし"}, {"id": "u035", "question": "稀な病因（動脈解離・もやもや病など）", "text": "あります"}, {"id": "u036", "question": "既往: 脳卒中", "text": "なし"}, {"id": "u037", "question": "既往: 脳卒中", "text": "あります"}, {"id": "u038", "question": "既往: 脳卒中", "text": "ないです"}, {"id": "u039", "question": "既往: てんかん", "text": "ありません"}, {"id": "u040", "question": "既往: てんかん", "text": "はい"}, {"id": "u041", "question": "既往: 神経難病", "text": "なし"}, {"id": "u042", "question": "既往: 神経難病", "text": "いいえ"}, {"id": "u043", "question": "内服: 抗てんかん薬", "text": "飲んでいます"}, {"id": "u044", "question": "内服: 抗てんかん薬", "text": "飲んでいません"}, {"id": "u045", "question": "内服: 抗痙縮薬", "text": "なし"}, {"id": "u046", "question": "内服: 抗痙縮薬", "text": "あります"}, {"id": "u047", "question": "BMI開始前90日以内のボツリヌス療法", "text": "打っていません"}, {"id": "u048", "question": "BMI開始前90日以内のボツリヌス療法", "text": "あります"}, {"id": "u049", "question": "EMG-NMES への移行", "text": "なし"}, {"id": "u050", "question": "EMG-NMES への移行", "text": "はい"}, {"id": "u051", "question": "外来リハの継続", "text": "続けています"}, {"id": "u052", "question": "外来リハの継続", "text": "いいえ"}, {"id": "u053", "question": "入院・外来", "text": "回復期です"}, {"id": "u054", "question": "入院・外来", "text": "回復期病棟"}, {"id": "u055", "question": "入院・外来", "text": "一般病棟です"}, {"id": "u056", "question": "入院・外来", "text": "外来です"}, {"id": "u057", "question": "入院・外来", "text": "入院です"}, {"id": "u058", "question": "評価した日", "text": "今日"}, {"id": "u059", "question": "評価した日", "text": "今日です"}, {"id": "u060", "question": "評価した日", "text": "昨日"}, {"id": "u061", "question": "評価した日", "text": "三日前"}, {"id": "u062", "question": "評価した日", "text": "一週間前"}, {"id": "u063", "question": "評価した日", "text": "十日前"}, {"id": "u064", "question": "評価した日", "text": "二週間前です"}, {"id": "u065", "question": "評価した日", "text": "おととい"}, {"id": "u066", "question": "FMA-UE A 肩・肘・前腕（0–36）", "text": "二十八点"}, {"id": "u067", "question": "FMA-UE A 肩・肘・前腕（0–36）", "text": "三十六点です"}, {"id": "u068", "question": "FMA-UE A 肩・肘・前腕（0–36）", "text": "十二"}, {"id": "u069", "question": "FMA-UE B 手関節（0–10）", "text": "七点"}, {"id": "u070", "question": "FMA-UE B 手関節（0–10）", "text": "ゼロ点"}, {"id": "u071", "question": "FMA-UE C 手指（0–14）", "text": "十四点"}, {"id": "u072", "question": "FMA-UE C 手指（0–14）", "text": "五点です"}, {"id": "u073", "question": "FMA-UE D 協調性・速度（0–6）", "text": "三点"}, {"id": "u074", "question": "FMA-UE D 協調性・速度（0–6）", "text": "六"}, {"id": "u075", "question": "SIAS 上肢近位（膝・口テスト）", "text": "三"}, {"id": "u076", "question": "SIAS 上肢近位（膝・口テスト）", "text": "四点です"}, {"id": "u077", "question": "SIAS 上肢遠位（手指テスト）", "text": "1A"}, {"id": "u078", "question": "SIAS 上肢遠位（手指テスト）", "text": "1Bです"}, {"id": "u079", "question": "SIAS 上肢遠位（手指テスト）", "text": "1C"}, {"id": "u080", "question": "SIAS 上肢遠位（手指テスト）", "text": "二"}, {"id": "u081", "question": "SIAS 上肢遠位（手指テスト）", "text": "ゼロ"}, {"id": "u082", "question": "MAS 肘", "text": "1+"}, {"id": "u083", "question": "MAS 肘", "text": "一"}, {"id": "u084", "question": "MAS 肘", "text": "二です"}, {"id": "u085", "question": "MAS 手関節", "text": "ゼロ"}, {"id": "u086", "question": "MAS 手関節", "text": "1+です"}, {"id": "u087", "question": "MAS 手指", "text": "三"}, {"id": "u088", "question": "MAS 手指", "text": "1プラス"}, {"id": "u089", "question": "ARAT（0–57）", "text": "三十五点"}, {"id": "u090", "question": "ARAT（0–57）", "text": "五十七点"}, {"id": "u091", "question": "ARAT（0–57）", "text": "八"}, {"id": "u092", "question": "BI（0–100）", "text": "八十五点"}, {"id": "u093", "question": "BI（0–100）", "text": "百点"}, {"id": "u094", "question": "BI（0–100）", "text": "六十"}, {"id": "u095", "question": "BI（0–100）", "text": "八十七点"}, {"id": "u096", "question": "mRS（0–6）", "text": "三"}, {"id": "u097", "question": "mRS（0–6）", "text": "四です"}, {"id": "u098", "question": "mRS（0–6）", "text": "ゼロ"}, {"id": "u099", "question": "測れなかったもの", "text": "FMA"}, {"id": "u100", "question": "測れなかったもの", "text": "動画です"}, {"id": "u101", "question": "測れなかったもの", "text": "ビフォーアフター"}, {"id": "u102", "question": "測れなかったもの", "text": "EMG"}, {"id": "u103", "question": "測れなかったもの", "text": "筋電"}, {"id": "u104", "question": "測れなかったもの", "text": "評価"}, {"id": "u105", "question": "理由", "text": "時間がない"}, {"id": "u106", "question": "理由", "text": "時間がありません"}, {"id": "u107", "question": "理由", "text": "評価できる人がいません"}, {"id": "u108", "question": "理由", "text": "患者さんの体調が悪い"}, {"id": "u109", "question": "理由", "text": "機械の不具合です"}, {"id": "u110", "question": "理由", "text": "その他"}, {"id": "u111", "question": "稀な病因（動脈解離・もやもや病など）", "text": "もやもや病です"}, {"id": "u112", "question": "稀な病因（動脈解離・もやもや病など）", "text": "動脈解離があります"}, {"id": "u113", "question": "BMI開始前90日以内のボツリヌス療法", "text": "ボツリヌスは打っていません"}, {"id": "u114", "question": "BMI開始前90日以内のボツリヌス療法", "text": "ボツリヌス療法をしています"}, {"id": "u115", "question": "内服: 抗痙縮薬", "text": "抗痙縮薬は飲んでいません"}, {"id": "u116", "question": "内服: 抗てんかん薬", "text": "抗てんかん薬を飲んでいます"}, {"id": "u117", "question": "既往: てんかん", "text": "てんかんはありません"}, {"id": "u118", "question": "麻痺側（麻痺手）", "text": "右片麻痺です"}, {"id": "u119", "question": "病型", "text": "脳梗塞の再発です"}, {"id": "u120", "question": "測れなかったもの", "text": "SIASです"}, {"id": "u121", "question": "測れなかったもの", "text": "MAS"}, {"id": "u122", "question": "測れなかったもの", "text": "ARATです"}];
+const RATE_OUT = 16000;          // 保存する wav の標本化周波数 [Hz]
+const PATTERN_SPEAKER = /^[A-Za-z0-9\-]+$/;   // run_asr_eval.py の PATTERN_REAL_FILE と同じ
+const UPLOAD_URL = "";              // 空なら送信しない
+const UPLOAD_TOKEN = "";
+
+// ---- 保存（IndexedDB。キーは <発話番号>_<話者名>） ----
+let db = null;
+function open_db(){ return new Promise((res, rej) => {
+  const req = indexedDB.open('lsrwd_asr_recorder', 2);
+  req.onupgradeneeded = () => {
+    if (!req.result.objectStoreNames.contains('wav')) req.result.createObjectStore('wav');
+    if (!req.result.objectStoreNames.contains('sent')) req.result.createObjectStore('sent');   // 送った録音のキー → 送った時刻
+  };
+  req.onsuccess = () => { db = req.result; res(); };
+  req.onerror = () => rej(req.error);
+});}
+function db_op(mode, fn, store = 'wav'){ return new Promise((res, rej) => {
+  const tx = db.transaction(store, mode); const r = fn(tx.objectStore(store));
+  tx.oncomplete = () => res(r && r.result); tx.onerror = () => rej(tx.error);
+});}
+const db_put = (k, v) => db_op('readwrite', s => s.put(v, k));
+const db_get = k => db_op('readonly', s => s.get(k));
+const db_del = k => db_op('readwrite', s => s.delete(k));
+const db_keys = () => db_op('readonly', s => s.getAllKeys());
+const sent_put = k => db_op('readwrite', s => s.put(Date.now(), k), 'sent');
+const sent_del = k => db_op('readwrite', s => s.delete(k), 'sent');
+const sent_keys = () => db_op('readonly', s => s.getAllKeys(), 'sent');
+
+// ---- 状態 ----
+let idx_item = 0;
+let keys_done = new Set();
+let keys_sent = new Set();
+let is_sending = false;
+let stream = null, ctx = null, node_proc = null, chunks = [], rate_in = 48000, is_recording = false;
+const $ = id => document.getElementById(id);
+const speaker = () => $('speaker').value.trim().toLowerCase() + $('place').value;
+const key_of = i => SCRIPT[i].id + '_' + speaker();
+
+function msg(t, cls){ $('msg').textContent = t; $('msg').className = 'msg ' + (cls || ''); }
+
+async function refresh_done(){
+  const keys = await db_keys();
+  keys_done = new Set(keys.filter(k => k.endsWith('_' + speaker())));
+  keys_sent = new Set((await sent_keys()).filter(k => keys_done.has(k)));
+  render();
+}
+
+function render(){
+  const it = SCRIPT[idx_item];
+  $('num').textContent = it.id + '（' + (idx_item + 1) + ' / ' + SCRIPT.length + '）';
+  $('question').textContent = '質問：' + it.question;
+  $('text').textContent = it.text;
+  const ok_speaker = PATTERN_SPEAKER.test(speaker());
+  $('btn_rec').disabled = !(ok_speaker && stream);
+  $('btn_play').disabled = !keys_done.has(key_of(idx_item));
+  $('btn_prev').disabled = idx_item === 0;
+  $('btn_next').disabled = idx_item === SCRIPT.length - 1;
+  $('btn_zip').disabled = !(ok_speaker && keys_done.size > 0);
+  const n_unsent = keys_done.size - keys_sent.size;
+  $('btn_send').disabled = !(UPLOAD_URL && ok_speaker && n_unsent > 0 && !is_sending && !is_recording);
+  $('progress').textContent = ok_speaker
+    ? ('録音済み ' + keys_done.size + ' / ' + SCRIPT.length + (UPLOAD_URL ? '、送信済み ' + keys_sent.size + '（未送信 ' + n_unsent + '）' : '') + '（' + speaker() + '）')
+    : 'お名前をローマ字で入れてください';
+  const grid = $('grid'); grid.innerHTML = '';
+  SCRIPT.forEach((s, i) => {
+    const e = document.createElement('span'); e.textContent = s.id.slice(1);
+    if (keys_done.has(key_of(i))) e.classList.add('done');
+    if (keys_sent.has(key_of(i))) e.title = '送信済み';
+    if (i === idx_item) e.classList.add('cur');
+    e.onclick = () => { idx_item = i; render(); };
+    grid.appendChild(e);
+  });
+}
+
+// ---- マイク ----
+async function list_mics(){
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+  const sel = $('mic'); const cur = sel.value; sel.innerHTML = '';
+  devs.forEach((d, i) => { const o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || ('マイク ' + (i + 1)); sel.appendChild(o); });
+  if (cur) sel.value = cur;
+}
+async function start_mic(){
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  if (ctx) await ctx.close();
+  const id = $('mic').value;
+  stream = await navigator.mediaDevices.getUserMedia({audio: {
+    deviceId: id ? {exact: id} : undefined, channelCount: 1,
+    echoCancellation: false, noiseSuppression: false, autoGainControl: false}});
+  ctx = new AudioContext();
+  rate_in = ctx.sampleRate;
+  const src = ctx.createMediaStreamSource(stream);
+  node_proc = ctx.createScriptProcessor(4096, 1, 1);
+  node_proc.onaudioprocess = e => {
+    const x = e.inputBuffer.getChannelData(0);
+    let peak = 0; for (let i = 0; i < x.length; i++) peak = Math.max(peak, Math.abs(x[i]));
+    $('meter_bar').style.width = Math.min(100, peak * 100) + '%';
+    $('meter_bar').style.background = peak > 0.98 ? '#d93025' : '#34a853';
+    if (is_recording) chunks.push(new Float32Array(x));
+  };
+  src.connect(node_proc); node_proc.connect(ctx.destination);
+  await list_mics();
+  msg('マイクの準備ができました（' + rate_in + ' Hz で取り込み、16 kHz の wav で保存）', 'ok');
+  render();
+}
+
+// ---- 録音 → 16 kHz の wav ----
+function resample(x, rate_from, rate_to){
+  // 線形補間の前に、移動平均で簡単に帯域を落とす（48 kHz → 16 kHz の折り返しを抑える）
+  const n_avg = Math.max(1, Math.round(rate_from / rate_to));
+  const y_lp = new Float32Array(x.length); let acc = 0;
+  for (let i = 0; i < x.length; i++){ acc += x[i]; if (i >= n_avg) acc -= x[i - n_avg]; y_lp[i] = acc / Math.min(i + 1, n_avg); }
+  const n_out = Math.floor(x.length * rate_to / rate_from);
+  const y = new Float32Array(n_out);
+  for (let j = 0; j < n_out; j++){
+    const t = j * rate_from / rate_to + (n_avg - 1) / 2;   // 移動平均の遅れを戻す
+    const i0 = Math.min(Math.floor(t), x.length - 1), i1 = Math.min(i0 + 1, x.length - 1), w = t - Math.floor(t);
+    y[j] = y_lp[i0] * (1 - w) + y_lp[i1] * w;
+  }
+  return y;
+}
+function encode_wav(y, rate){
+  const buf = new ArrayBuffer(44 + y.length * 2); const v = new DataView(buf);
+  const w_str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w_str(0, 'RIFF'); v.setUint32(4, 36 + y.length * 2, true); w_str(8, 'WAVE');
+  w_str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w_str(36, 'data'); v.setUint32(40, y.length * 2, true);
+  for (let i = 0; i < y.length; i++){ const s = Math.max(-1, Math.min(1, y[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
+  return new Uint8Array(buf);
+}
+async function toggle_rec(){
+  if (!stream || !PATTERN_SPEAKER.test(speaker())) return;
+  if (!is_recording){
+    chunks = []; is_recording = true;
+    $('btn_rec').classList.add('recording'); $('btn_rec').textContent = '■ 止める（スペース）';
+    msg('録音中…');
+    return;
+  }
+  is_recording = false;
+  $('btn_rec').classList.remove('recording'); $('btn_rec').textContent = '● 録音（スペース）';
+  const n = chunks.reduce((a, c) => a + c.length, 0);
+  const x = new Float32Array(n); let o = 0; for (const c of chunks){ x.set(c, o); o += c.length; }
+  const dur = n / rate_in;
+  if (dur < 0.4){ msg('短すぎます（' + dur.toFixed(2) + ' 秒）。もう一度録ってください', 'warn'); return; }
+  let peak = 0; for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(x[i]));
+  const y = resample(x, rate_in, RATE_OUT);
+  const key = key_of(idx_item);
+  await db_put(key, encode_wav(y, RATE_OUT));
+  await sent_del(key);   // 録り直したものは送り直す
+  keys_done.add(key); keys_sent.delete(key);
+  let note = key + '.wav を保存（' + dur.toFixed(1) + ' 秒）';
+  let cls = 'ok';
+  if (peak > 0.98){ note += '。音が割れています。マイクから離れるか音量を下げて録り直してください'; cls = 'warn'; }
+  else if (peak < 0.05){ note += '。音が小さすぎます。マイクに近づいて録り直してください'; cls = 'warn'; }
+  msg(note, cls);
+  if (cls === 'ok' && idx_item < SCRIPT.length - 1) idx_item += 1;
+  render();
+}
+async function play(){
+  const data = await db_get(key_of(idx_item)); if (!data) return;
+  const a = new Audio(URL.createObjectURL(new Blob([data], {type: 'audio/wav'}))); a.play();
+}
+
+// ---- zip（無圧縮）で保存 ----
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b){ let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_TABLE[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function make_zip(files){   // files: [{name, data: Uint8Array}]。名前は ASCII だけ
+  const parts = [], central = []; let offset = 0;
+  for (const f of files){
+    const name = new TextEncoder().encode(f.name), crc = crc32(f.data), size = f.data.length;
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint32(14, crc, true);
+    h.setUint32(18, size, true); h.setUint32(22, size, true); h.setUint16(26, name.length, true);
+    parts.push(new Uint8Array(h.buffer), name, f.data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint32(16, crc, true);
+    c.setUint32(20, size, true); c.setUint32(24, size, true); c.setUint16(28, name.length, true); c.setUint32(42, offset, true);
+    central.push(new Uint8Array(c.buffer), name);
+    offset += 30 + name.length + size;
+  }
+  const size_central = central.reduce((a, b) => a + b.length, 0);
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+  e.setUint32(12, size_central, true); e.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, new Uint8Array(e.buffer)], {type: 'application/zip'});
+}
+async function save_zip(){
+  const keys = [...keys_done].sort(); const files = [];
+  for (const k of keys) files.push({name: k + '.wav', data: await db_get(k)});
+  const d = new Date(), ymd = String(d.getFullYear()).slice(2) + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(make_zip(files)); a.download = 'asr_rec_' + speaker() + '_' + ymd + '.zip'; a.click();
+  msg(files.length + ' 個の wav を zip にしました。ダウンロードのフォルダを確認してください', 'ok');
+}
+// ---- 送信（Google Apps Script のウェブアプリへ。1 個ずつ、まだ送っていないものだけ） ----
+function to_base64(u8){ let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+async function send_unsent(){
+  if (!UPLOAD_URL || is_sending) return;
+  is_sending = true; render();
+  const keys = [...keys_done].filter(k => !keys_sent.has(k)).sort();
+  const meta = {user_agent: navigator.userAgent, mic: $('mic').selectedOptions[0] ? $('mic').selectedOptions[0].textContent : '', rate_in: rate_in};
+  let n_ok = 0;
+  try {
+    for (const k of keys){
+      msg('送信中… ' + (n_ok + 1) + ' / ' + keys.length);
+      const body = JSON.stringify({token: UPLOAD_TOKEN, speaker: speaker(), name: k + '.wav', b64: to_base64(await db_get(k)), meta: meta});
+      // Content-Type を text/plain にして、事前確認（preflight）の要らない送り方にする（Apps Script は OPTIONS に応えない）
+      const resp = await fetch(UPLOAD_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: body});
+      const res = await resp.json();
+      if (!res.ok) throw new Error(res.error || ('HTTP ' + resp.status));
+      await sent_put(k); keys_sent.add(k); n_ok += 1; render();
+    }
+    msg(n_ok + ' 個を送りました。ありがとうございます。続きを録って、また送ることもできます', 'ok');
+  } catch (e) {
+    msg(n_ok + ' 個を送ったところで失敗しました（' + e.message + '）。通信を確かめて、もう一度「送信」を押してください。送れた分は送り直しません', 'warn');
+  } finally { is_sending = false; render(); }
+}
+async function clear_speaker(){
+  if (!confirm('話者 ' + speaker() + ' の録音 ' + keys_done.size + ' 個を消します。zip で保存しましたか？')) return;
+  for (const k of keys_done){ await db_del(k); await sent_del(k); }
+  await refresh_done(); msg('消しました');
+}
+
+// ---- 操作 ----
+$('btn_mic').onclick = () => start_mic().catch(e => msg('マイクを使えません: ' + e.message, 'warn'));
+$('mic').onchange = () => { if (stream) start_mic().catch(e => msg('マイクを使えません: ' + e.message, 'warn')); };
+$('btn_rec').onclick = toggle_rec;
+$('btn_play').onclick = play;
+$('btn_prev').onclick = () => { idx_item = Math.max(0, idx_item - 1); render(); };
+$('btn_next').onclick = () => { idx_item = Math.min(SCRIPT.length - 1, idx_item + 1); render(); };
+$('btn_zip').onclick = save_zip;
+$('btn_send').onclick = send_unsent;
+$('place').onchange = () => { localStorage.setItem('lsrwd_asr_place', $('place').value); refresh_done(); };
+$('btn_clear').onclick = clear_speaker;
+$('speaker').oninput = () => { localStorage.setItem('lsrwd_asr_speaker', $('speaker').value.trim()); refresh_done(); };
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space'){ e.preventDefault(); toggle_rec(); }
+  if (e.code === 'ArrowRight' && !is_recording) $('btn_next').click();
+  if (e.code === 'ArrowLeft' && !is_recording) $('btn_prev').click();
+});
+open_db().then(async () => {
+  $('speaker').value = localStorage.getItem('lsrwd_asr_speaker') || '';
+  $('place').value = localStorage.getItem('lsrwd_asr_place') || '';
+  if (UPLOAD_URL){
+    $('btn_send').style.display = '';
+    $('note_send').textContent = '「送信」を押すと、そこまでの録音が研究室の Google ドライブに届きます（途中でかまいません）。';
+  } else {
+    $('note_send').textContent = 'どこにも送られません。最後に「zip で保存」を押してください。';
+  }
+  await refresh_done();
+  const i_first = SCRIPT.findIndex((s, i) => !keys_done.has(key_of(i)));
+  idx_item = i_first < 0 ? 0 : i_first; render();
+});
+</script></body></html>
